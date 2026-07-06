@@ -8,6 +8,9 @@ const PhotoDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isZoomed, setIsZoomed] = useState(false);
+  const [shareLink, setShareLink] = useState('');
+  const [copyMessage, setCopyMessage] = useState('');
+  const [shareModal, setShareModal] = useState(false);
 
   useEffect(() => {
     const fetchPhoto = async () => {
@@ -47,6 +50,64 @@ const PhotoDetails = () => {
 
   const handleImageClick = () => {
     setIsZoomed(!isZoomed);
+  };
+
+  const copyToClipboard = (text) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopyMessage('Link copied to clipboard!');
+      setTimeout(() => setCopyMessage(''), 2000);
+    }).catch(() => {
+      setCopyMessage('Failed to copy');
+    });
+  };
+
+  const handleCopyLink = () => {
+    const link = `${window.location.origin}/photo/${photo.id}`;
+    copyToClipboard(link);
+  };
+
+  const handleShare = async () => {
+    try {
+      const response = await fetch(`/api/photos/${photo.id}/share`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setShareLink(`${window.location.origin}/share/${data.shareCode}`);
+        setShareModal(true);
+      }
+    } catch (error) {
+      console.error('Error generating share link:', error);
+      setCopyMessage('Failed to generate share link');
+    }
+  };
+
+  const handleDownload = async () => {
+    try {
+      const response = await fetch(`/api/photos/${photo.id}/download`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = photo.original_name;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      a.remove();
+    } catch (error) {
+      console.error('Error downloading photo:', error);
+      setCopyMessage('Failed to download photo');
+    }
   };
 
   if (loading) {
@@ -130,9 +191,36 @@ const PhotoDetails = () => {
               </div>
             )}
 
+            {copyMessage && (
+              <div className="alert alert-success">
+                {copyMessage}
+              </div>
+            )}
+
             <div className="photo-actions-visitor">
-              <Link to="/gallery" className="btn btn-primary">
-                Back to Gallery
+              <button 
+                className="btn btn-primary"
+                onClick={handleDownload}
+                title="Download photo"
+              >
+                ⬇️ Download
+              </button>
+              <button 
+                className="btn btn-secondary"
+                onClick={handleCopyLink}
+                title="Copy link to clipboard"
+              >
+                🔗 Copy Link
+              </button>
+              <button 
+                className="btn btn-secondary"
+                onClick={handleShare}
+                title="Generate share link"
+              >
+                📤 Share
+              </button>
+              <Link to="/gallery" className="btn btn-outline">
+                ← Back to Gallery
               </Link>
             </div>
           </div>
@@ -147,6 +235,43 @@ const PhotoDetails = () => {
             alt={photo.title}
             className="zoomed-image"
           />
+        </div>
+      )}
+
+      {/* Share Modal */}
+      {shareModal && (
+        <div className="modal-overlay" onClick={() => setShareModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Share Photo</h2>
+              <button 
+                className="modal-close"
+                onClick={() => setShareModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="modal-body">
+              <p>Share this photo using the link below:</p>
+              <div className="share-link-container">
+                <input
+                  type="text"
+                  value={shareLink}
+                  readOnly
+                  className="share-link-input"
+                />
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    copyToClipboard(shareLink);
+                    setTimeout(() => setShareModal(false), 500);
+                  }}
+                >
+                  Copy Share Link
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
