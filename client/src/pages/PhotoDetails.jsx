@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 const PhotoDetails = () => {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const [photo, setPhoto] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -11,6 +14,8 @@ const PhotoDetails = () => {
   const [shareLink, setShareLink] = useState('');
   const [copyMessage, setCopyMessage] = useState('');
   const [shareModal, setShareModal] = useState(false);
+  const [deleteModal, setDeleteModal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const fetchPhoto = async () => {
@@ -107,6 +112,37 @@ const PhotoDetails = () => {
     } catch (error) {
       console.error('Error downloading photo:', error);
       setCopyMessage('Failed to download photo');
+    }
+  };
+
+  const handleDelete = () => {
+    setDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/photos/${photo.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      if (response.ok) {
+        setCopyMessage('Photo deleted successfully');
+        setTimeout(() => {
+          navigate('/admin/manage');
+        }, 1500);
+      } else {
+        setCopyMessage('Failed to delete photo');
+      }
+    } catch (error) {
+      console.error('Error deleting photo:', error);
+      setCopyMessage('Error deleting photo');
+    } finally {
+      setDeleting(false);
+      setDeleteModal(false);
     }
   };
 
@@ -219,6 +255,15 @@ const PhotoDetails = () => {
               >
                 📤 Share
               </button>
+              {isAuthenticated && (
+                <button 
+                  className="btn btn-danger"
+                  onClick={handleDelete}
+                  title="Delete photo"
+                >
+                  🗑️ Delete
+                </button>
+              )}
               <Link to="/gallery" className="btn btn-outline">
                 ← Back to Gallery
               </Link>
@@ -270,6 +315,45 @@ const PhotoDetails = () => {
                   Copy Share Link
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Modal */}
+      {deleteModal && (
+        <div className="modal-overlay" onClick={() => setDeleteModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Delete Photo</h2>
+              <button 
+                className="modal-close"
+                onClick={() => setDeleteModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="modal-body">
+              <p>Are you sure you want to delete this photo? This action cannot be undone.</p>
+              <p style={{ marginTop: '1rem', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+                <strong>Photo:</strong> {photo.title}
+              </p>
+            </div>
+            <div className="modal-actions">
+              <button
+                className="btn btn-secondary"
+                onClick={() => setDeleteModal(false)}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-danger"
+                onClick={confirmDelete}
+                disabled={deleting}
+              >
+                {deleting ? 'Deleting...' : 'Delete Photo'}
+              </button>
             </div>
           </div>
         </div>
