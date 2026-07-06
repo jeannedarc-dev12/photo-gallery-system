@@ -6,9 +6,10 @@
   "scripts": {
     "server": "cd server && npm start",
     "client": "cd client && npm run dev",
-    "build": "cd client && npm install && npm run build",
+    "build": "cd client && npm run build",
     "install:all": "cd server && npm install && cd ../client && npm install",
-    "dev": "npm run server"
+    "dev": "npm run server",
+    "postinstall": "cd client && npm install"
   },
   "keywords": ["photo", "gallery", "storage", "react", "node", "express", "mysql"],
   "author": "",
